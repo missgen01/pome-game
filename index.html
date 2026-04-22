@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>古诗词消消乐 🏮</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 15px;
+    overflow-x: hidden;
+  }
+
+  /* ===== 开场页 ===== */
+  .start-screen {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 85vh; text-align: center;
+  }
+  .start-screen h1 {
+    font-size: 2.5em; color: #fff; text-shadow: 2px 2px 8px rgba(0,0,0,0.3);
+    margin-bottom: 10px;
+  }
+  .start-screen p { color: rgba(255,255,255,0.85); font-size: 1.1em; margin-bottom: 30px; max-width: 400px; }
+  .mode-cards { display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; margin-bottom: 20px; }
+  .mode-card {
+    background: rgba(255,255,255,0.95); border-radius: 16px; padding: 25px 20px;
+    width: 160px; cursor: pointer; transition: transform 0.3s, box-shadow 0.3s;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+  }
+  .mode-card:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(0,0,0,0.2); }
+  .mode-card .icon { font-size: 2.5em; margin-bottom: 8px; }
+  .mode-card .label { font-size: 1em; font-weight: bold; color: #333; }
+  .mode-card .desc { font-size: 0.78em; color: #888; margin-top: 5px; }
+
+  /* ===== 游戏顶栏 ===== */
+  .game-header {
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(255,255,255,0.95); border-radius: 14px; padding: 10px 16px;
+    margin-bottom: 12px; box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+  }
+  .game-header .stat { text-align: center; }
+  .game-header .stat .val { font-size: 1.4em; font-weight: bold; color: #764ba2; }
+  .game-header .stat .lbl { font-size: 0.72em; color: #999; }
+  .btn-back {
+    background: #f0f0f0; border: none; border-radius: 10px; padding: 8px 14px;
+    font-size: 0.85em; cursor: pointer; color: #666;
+  }
+  .btn-back:hover { background: #e0e0e0; }
+
+  /* ===== 进度条 ===== */
+  .progress-bar {
+    background: rgba(255,255,255,0.3); border-radius: 20px; height: 10px;
+    margin-bottom: 12px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 20px; transition: width 0.5s ease;
+    background: linear-gradient(90deg, #f093fb, #f5576c);
+  }
+
+  /* ===== 题目卡片 ===== */
+  .question-area {
+    background: rgba(255,255,255,0.95); border-radius: 16px; padding: 20px;
+    margin-bottom: 12px; text-align: center; box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+  }
+  .question-type {
+    display: inline-block; background: linear-gradient(135deg, #f093fb, #f5576c);
+    color: #fff; font-size: 0.75em; padding: 3px 12px; border-radius: 20px;
+    margin-bottom: 12px;
+  }
+  .question-title { font-size: 1.5em; color: #333; margin-bottom: 8px; }
+  .question-hint { font-size: 0.9em; color: #888; margin-bottom: 15px; }
+  .question-poem {
+    font-size: 1.1em; color: #555; line-height: 2; letter-spacing: 1px;
+    background: rgba(118,75,162,0.05); border-radius: 10px; padding: 12px;
+  }
+
+  /* ===== 答案选项网格 ===== */
+  .options-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .option-btn {
+    background: rgba(255,255,255,0.95); border: 2.5px solid #e0e0e0;
+    border-radius: 14px; padding: 14px 10px; font-size: 1em; cursor: pointer;
+    transition: all 0.25s; color: #444; font-family: inherit;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  }
+  .option-btn:hover { border-color: #764ba2; background: rgba(118,75,162,0.05); transform: scale(1.02); }
+  .option-btn:active { transform: scale(0.97); }
+  .option-btn.correct {
+    border-color: #4caf50; background: #e8f5e9; color: #2e7d32;
+    animation: popCorrect 0.5s;
+  }
+  .option-btn.wrong {
+    border-color: #f44336; background: #ffebee; color: #c62828;
+    animation: shake 0.5s;
+  }
+  .option-btn.disabled { pointer-events: none; opacity: 0.6; }
+  .option-btn .opt-poem { font-size: 0.78em; color: #888; margin-top: 3px; }
+
+  @keyframes popCorrect {
+    0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+
+  /* ===== 反馈浮层 ===== */
+  .feedback-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 100; pointer-events: none; opacity: 0; transition: opacity 0.3s;
+  }
+  .feedback-overlay.show { opacity: 1; }
+  .feedback-emoji { font-size: 6em; animation: bounceIn 0.6s; }
+  .feedback-text { font-size: 1.5em; font-weight: bold; margin-top: 10px; text-shadow: 1px 1px 4px rgba(0,0,0,0.2); }
+  .feedback-overlay.correct-fb { background: rgba(76,175,80,0.2); }
+  .feedback-overlay.wrong-fb { background: rgba(244,67,54,0.2); }
+  .feedback-overlay.correct-fb .feedback-text { color: #2e7d32; }
+  .feedback-overlay.wrong-fb .feedback-text { color: #c62828; }
+
+  @keyframes bounceIn {
+    0% { transform: scale(0); opacity: 0; }
+    50% { transform: scale(1.3); }
+    70% { transform: scale(0.9); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* ===== 星星粒子 ===== */
+  .stars-container { position: fixed; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 99; overflow: hidden; }
+  .star {
+    position: absolute; font-size: 1.5em;
+    animation: starFall 1.2s ease-out forwards;
+  }
+  @keyframes starFall {
+    0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+    100% { transform: translateY(120px) rotate(360deg) scale(0); opacity: 0; }
+  }
+
+  /* ===== 答案解析 ===== */
+  .answer-explain {
+    background: rgba(255,255,255,0.95); border-radius: 14px; padding: 16px;
+    margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    display: none; border-left: 4px solid #764ba2;
+  }
+  .answer-explain.show { display: block; animation: fadeInUp 0.4s; }
+  .answer-explain .poem-full { font-size: 1.05em; line-height: 2; color: #444; margin-bottom: 8px; }
+  .answer-explain .author-info { font-size: 0.85em; color: #888; }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); }
+  }
+
+  .btn-next {
+    display: block; width: 100%; padding: 14px; font-size: 1.1em;
+    background: linear-gradient(135deg, #667eea, #764ba2); color: #fff;
+    border: none; border-radius: 14px; cursor: pointer; font-family: inherit;
+    box-shadow: 0 4px 15px rgba(118,75,162,0.3); transition: transform 0.2s;
+    margin-bottom: 12px;
+  }
+  .btn-next:hover { transform: scale(1.02); }
+  .btn-next:active { transform: scale(0.98); }
+
+  /* ===== 结算页 ===== */
+  .result-screen {
+    display: none; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 80vh; text-align: center;
+  }
+  .result-screen.show { display: flex; }
+  .result-screen h2 { font-size: 2em; color: #fff; margin-bottom: 10px; }
+  .result-card {
+    background: rgba(255,255,255,0.95); border-radius: 20px; padding: 30px;
+    width: 100%; max-width: 350px; box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+    margin-bottom: 20px;
+  }
+  .result-emoji { font-size: 4em; margin-bottom: 10px; }
+  .result-score { font-size: 2.5em; font-weight: bold; color: #764ba2; }
+  .result-detail { font-size: 0.9em; color: #888; margin-top: 8px; }
+  .result-stars { font-size: 2em; margin: 10px 0; letter-spacing: 5px; }
+  .result-btn {
+    padding: 12px 30px; font-size: 1em; border: none; border-radius: 12px;
+    cursor: pointer; font-family: inherit; margin: 5px; transition: transform 0.2s;
+  }
+  .result-btn:hover { transform: scale(1.05); }
+  .result-btn.primary { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; }
+  .result-btn.secondary { background: #f0f0f0; color: #666; }
+
+  /* ===== 连击效果 ===== */
+  .combo-badge {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 2.5em; font-weight: bold; color: #ff6b35; z-index: 101;
+    text-shadow: 2px 2px 8px rgba(255,107,53,0.4);
+    animation: comboPop 0.8s ease-out forwards; pointer-events: none;
+  }
+  @keyframes comboPop {
+    0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+    30% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; }
+    100% { transform: translate(-50%, -80%) scale(1); opacity: 0; }
+  }
+
+  /* 隐藏 */
+  .hidden { display: none !important; }
+
+  @media (max-width: 400px) {
+    .start-screen h1 { font-size: 1.8em; }
+    .mode-card { width: 140px; padding: 18px 14px; }
+    .option-btn { padding: 12px 8px; font-size: 0.9em; }
+    .question-title { font-size: 1.2em; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 开场页 ===== -->
+<div class="start-screen" id="startScreen">
+  <h1>🏮 古诗词消消乐</h1>
+  <p>选一个挑战模式，和古诗词做朋友吧！<br>每答对一题，格子就消掉一个，全部消完就胜利！</p>
+  <div class="mode-cards">
+    <div class="mode-card" onclick="startGame('name2poem')">
+      <div class="icon">📖</div>
+      <div class="label">看名猜诗</div>
+      <div class="desc">根据诗名，选出正确的诗句</div>
+    </div>
+    <div class="mode-card" onclick="startGame('poem2name')">
+      <div class="icon">🧩</div>
+      <div class="label">看诗猜名</div>
+      <div class="desc">根据诗句，猜出诗名和作者</div>
+    </div>
+    <div class="mode-card" onclick="startGame('mix')">
+      <div class="icon">🎲</div>
+      <div class="label">混合挑战</div>
+      <div class="desc">两种题型随机出现</div>
+    </div>
+  </div>
+  <p style="color:rgba(255,255,255,0.6); font-size:0.8em;">共收录30首四年级必背古诗词</p>
+</div>
+
+<!-- ===== 游戏页 ===== -->
+<div class="hidden" id="gameScreen">
+  <div class="game-header">
+    <button class="btn-back" onclick="goHome()">◀ 返回</button>
+    <div class="stat"><div class="val" id="scoreDisplay">0</div><div class="lbl">得分</div></div>
+    <div class="stat"><div class="val" id="comboDisplay">0</div><div class="lbl">连击</div></div>
+    <div class="stat"><div class="val" id="remainDisplay">0</div><div class="lbl">剩余</div></div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+  <div class="question-area" id="questionArea"></div>
+  <div class="options-grid" id="optionsGrid"></div>
+  <div class="answer-explain" id="answerExplain">
+    <div class="poem-full" id="poemFull"></div>
+    <div class="author-info" id="authorInfo"></div>
+  </div>
+  <button class="btn-next hidden" id="btnNext" onclick="nextQuestion()">下一题 ➡️</button>
+</div>
+
+<!-- ===== 结算页 ===== -->
+<div class="result-screen" id="resultScreen">
+  <h2>🎉 挑战完成！</h2>
+  <div class="result-card">
+    <div class="result-emoji" id="resultEmoji">🌟</div>
+    <div class="result-score" id="resultScore">100</div>
+    <div style="color:#888; font-size:0.85em;">分</div>
+    <div class="result-stars" id="resultStars"></div>
+    <div class="result-detail" id="resultDetail"></div>
+  </div>
+  <div>
+    <button class="result-btn primary" onclick="goHome()">再来一局 🔄</button>
+  </div>
+</div>
+
+<!-- ===== 反馈浮层 ===== -->
+<div class="feedback-overlay" id="feedbackOverlay">
+  <div class="feedback-emoji" id="feedbackEmoji"></div>
+  <div class="feedback-text" id="feedbackText"></div>
+</div>
+
+<!-- ===== 星星容器 ===== -->
+<div class="stars-container" id="starsContainer"></div>
+
+<script>
+// ===== 古诗词题库（四年级必背） =====
+const POEMS = [
+  { name:"独坐敬亭山", author:"李白", dynasty:"唐",
+    content:"众鸟高飞尽，孤云独去闲。相看两不厌，只有敬亭山。" },
+  { name:"望洞庭", author:"刘禹锡", dynasty:"唐",
+    content:"湖光秋月两相和，潭面无风镜未磨。遥望洞庭山水翠，白银盘里一青螺。" },
+  { name:"忆江南", author:"白居易", dynasty:"唐",
+    content:"江南好，风景旧曾谙。日出江花红胜火，春来江水绿如蓝。能不忆江南？" },
+  { name:"乡村四月", author:"翁卷", dynasty:"宋",
+    content:"绿遍山原白满川，子规声里雨如烟。乡村四月闲人少，才了蚕桑又插田。" },
+  { name:"四时田园杂兴", author:"范成大", dynasty:"宋",
+    content:"昼出耘田夜绩麻，村庄儿女各当家。童孙未解供耕织，也傍桑阴学种瓜。" },
+  { name:"渔歌子", author:"张志和", dynasty:"唐",
+    content:"西塞山前白鹭飞，桃花流水鳜鱼肥。青箬笠，绿蓑衣，斜风细雨不须归。" },
+  { name:"塞下曲", author:"卢纶", dynasty:"唐",
+    content:"月黑雁飞高，单于夜遁逃。欲将轻骑逐，大雪满弓刀。" },
+  { name:"望庐山瀑布", author:"李白", dynasty:"唐",
+    content:"日照香炉生紫烟，遥看瀑布挂前川。飞流直下三千尺，疑是银河落九天。" },
+  { name:"绝句", author:"杜甫", dynasty:"唐",
+    content:"两个黄鹂鸣翠柳，一行白鹭上青天。窗含西岭千秋雪，门泊东吴万里船。" },
+  { name:"题西林壁", author:"苏轼", dynasty:"宋",
+    content:"横看成岭侧成峰，远近高低各不同。不识庐山真面目，只缘身在此山中。" },
+  { name:"游园不值", author:"叶绍翁", dynasty:"宋",
+    content:"应怜屐齿印苍苔，小扣柴扉久不开。春色满园关不住，一枝红杏出墙来。" },
+  { name:"饮湖上初晴后雨", author:"苏轼", dynasty:"宋",
+    content:"水光潋滟晴方好，山色空蒙雨亦奇。欲把西湖比西子，淡妆浓抹总相宜。" },
+  { name:"惠崇春江晚景", author:"苏轼", dynasty:"宋",
+    content:"竹外桃花三两枝，春江水暖鸭先知。蒌蒿满地芦芽短，正是河豚欲上时。" },
+  { name:"小池", author:"杨万里", dynasty:"宋",
+    content:"泉眼无声惜细流，树阴照水爱晴柔。小荷才露尖尖角，早有蜻蜓立上头。" },
+  { name:"晓出净慈寺送林子方", author:"杨万里", dynasty:"宋",
+    content:"毕竟西湖六月中，风光不与四时同。接天莲叶无穷碧，映日荷花别样红。" },
+  { name:"春日", author:"朱熹", dynasty:"宋",
+    content:"胜日寻芳泗水滨，无边光景一时新。等闲识得东风面，万紫千红总是春。" },
+  { name:"村居", author:"高鼎", dynasty:"清",
+    content:"草长莺飞二月天，拂堤杨柳醉春烟。儿童散学归来早，忙趁东风放纸鸢。" },
+  { name:"所见", author:"袁枚", dynasty:"清",
+    content:"牧童骑黄牛，歌声振林樾。意欲捕鸣蝉，忽然闭口立。" },
+  { name:"黄鹤楼送孟浩然之广陵", author:"李白", dynasty:"唐",
+    content:"故人西辞黄鹤楼，烟花三月下扬州。孤帆远影碧空尽，唯见长江天际流。" },
+  { name:"送元二使安西", author:"王维", dynasty:"唐",
+    content:"渭城朝雨浥轻尘，客舍青青柳色新。劝君更尽一杯酒，西出阳关无故人。" },
+  { name:"九月九日忆山东兄弟", author:"王维", dynasty:"唐",
+    content:"独在异乡为异客，每逢佳节倍思亲。遥知兄弟登高处，遍插茱萸少一人。" },
+  { name:"泊船瓜洲", author:"王安石", dynasty:"宋",
+    content:"京口瓜洲一水间，钟山只隔数重山。春风又绿江南岸，明月何时照我还。" },
+  { name:"秋思", author:"张籍", dynasty:"唐",
+    content:"洛阳城里见秋风，欲作家书意万重。复恐匆匆说不尽，行人临发又开封。" },
+  { name:"长相思", author:"纳兰性德", dynasty:"清",
+    content:"山一程，水一程，身向榆关那畔行，夜深千帐灯。风一更，雪一更，聒碎乡心梦不成，故园无此声。" },
+  { name:"出塞", author:"王昌龄", dynasty:"唐",
+    content:"秦时明月汉时关，万里长征人未还。但使龙城飞将在，不教胡马度阴山。" },
+  { name:"凉州词", author:"王翰", dynasty:"唐",
+    content:"葡萄美酒夜光杯，欲饮琵琶马上催。醉卧沙场君莫笑，古来征战几人回？" },
+  { name:"墨梅", author:"王冕", dynasty:"元",
+    content:"我家洗砚池头树，朵朵花开淡墨痕。不要人夸好颜色，只留清气满乾坤。" },
+  { name:"竹石", author:"郑燮", dynasty:"清",
+    content:"咬定青山不放松，立根原在破岩中。千磨万击还坚劲，任尔东西南北风。" },
+  { name:"石灰吟", author:"于谦", dynasty:"明",
+    content:"千锤万凿出深山，烈火焚烧若等闲。粉骨碎身浑不怕，要留清白在人间。" },
+  { name:"己亥杂诗", author:"龚自珍", dynasty:"清",
+    content:"九州生气恃风雷，万马齐喑究可哀。我劝天公重抖擞，不拘一格降人才。" },
+];
+
+const TOTAL_QUESTIONS = 10; // 每局10题
+
+// ===== 音效系统（Web Audio API 生成） =====
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+  return audioCtx;
+}
+
+function playCorrectSound() {
+  try {
+    const ctx = getAudioCtx();
+    // 上行三音：C5-E5-G5 欢快喝彩
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.18, ctx.currentTime + i * 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.12 + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.12);
+      osc.stop(ctx.currentTime + i * 0.12 + 0.4);
+    });
+    // 加一个"叮"的亮音
+    setTimeout(() => {
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.value = 1567.98;
+      gain2.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+      osc2.connect(gain2); gain2.connect(ctx.destination);
+      osc2.start(); osc2.stop(ctx.currentTime + 0.5);
+    }, 500);
+  } catch(e) {}
+}
+
+function playWrongSound() {
+  try {
+    const ctx = getAudioCtx();
+    // 下行两音：刺耳的"嗡嗡"
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(280, ctx.currentTime);
+    osc.frequency.linearRampToValueAtTime(120, ctx.currentTime + 0.4);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.55);
+    // 第二声低音
+    setTimeout(() => {
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'sawtooth';
+      osc2.frequency.setValueAtTime(200, ctx.currentTime);
+      osc2.frequency.linearRampToValueAtTime(100, ctx.currentTime + 0.3);
+      gain2.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc2.connect(gain2); gain2.connect(ctx.destination);
+      osc2.start(); osc2.stop(ctx.currentTime + 0.4);
+    }, 350);
+  } catch(e) {}
+}
+
+function playComboSound(combo) {
+  try {
+    const ctx = getAudioCtx();
+    const baseFreq = 600 + combo * 80;
+    for (let i = 0; i < combo; i++) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = baseFreq + i * 150;
+      gain.gain.setValueAtTime(0.1, ctx.currentTime + i * 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.06 + 0.2);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.06);
+      osc.stop(ctx.currentTime + i * 0.06 + 0.25);
+    }
+  } catch(e) {}
+}
+
+// ===== 游戏状态 =====
+let gameState = {
+  mode: 'mix',
+  questions: [],
+  currentIndex: 0,
+  score: 0,
+  combo: 0,
+  maxCombo: 0,
+  correctCount: 0,
+  answered: false,
+};
+
+// ===== 工具函数 =====
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function getRandomItems(arr, count, exclude) {
+  const filtered = arr.filter(x => x.name !== exclude);
+  return shuffle(filtered).slice(0, count);
+}
+
+// ===== 生成题目 =====
+function generateQuestions(mode) {
+  const selected = shuffle(POEMS).slice(0, TOTAL_QUESTIONS);
+  return selected.map(poem => {
+    let type;
+    if (mode === 'name2poem') type = 'name2poem';
+    else if (mode === 'poem2name') type = 'poem2name';
+    else type = Math.random() < 0.5 ? 'name2poem' : 'poem2name';
+
+    return { type, poem };
+  });
+}
+
+function getDisplayContent(content, showLines = 2) {
+  const lines = content.replace(/。/g, '。\n').replace(/？/g, '？\n').trim().split('\n').filter(l => l.trim());
+  if (lines.length <= showLines) return lines.join('<br>');
+  const start = Math.floor(Math.random() * (lines.length - showLines + 1));
+  return lines.slice(start, start + showLines).join('<br>') + '……';
+}
+
+// ===== 显示题目 =====
+function showQuestion() {
+  const q = gameState.questions[gameState.currentIndex];
+  const poem = q.poem;
+  const area = document.getElementById('questionArea');
+  const grid = document.getElementById('optionsGrid');
+  const explain = document.getElementById('answerExplain');
+  const btnNext = document.getElementById('btnNext');
+
+  explain.classList.remove('show');
+  btnNext.classList.add('hidden');
+  gameState.answered = false;
+
+  // 存储当前题的正确答案索引到选项数组中（渲染后确定）
+  const wrongs = getRandomItems(POEMS, 3, poem.name);
+  const options = shuffle([poem, ...wrongs]);
+  const correctIdx = options.findIndex(p => p.name === poem.name);
+
+  if (q.type === 'name2poem') {
+    // 看名猜诗：显示诗名，选出正确的诗句
+    area.innerHTML = `
+      <span class="question-type">📖 看名猜诗</span>
+      <div class="question-title">《${poem.name}》</div>
+      <div class="question-hint">请选出这首诗的诗句 —— ${poem.dynasty}代·${poem.author}</div>
+    `;
+    grid.innerHTML = options.map((p, i) => `
+      <button class="option-btn" data-idx="${i}" onclick="checkAnswer(${i}, ${correctIdx})">
+        ${getDisplayContent(p.content, 2)}
+      </button>
+    `).join('');
+  } else {
+    // 看诗猜名：显示诗句，选出正确的诗名+作者
+    area.innerHTML = `
+      <span class="question-type">🧩 看诗猜名</span>
+      <div class="question-poem">${getDisplayContent(poem.content, 2)}</div>
+      <div class="question-hint" style="margin-top:10px;">请猜出这首诗的名字和作者</div>
+    `;
+    grid.innerHTML = options.map((p, i) => `
+      <button class="option-btn" data-idx="${i}" onclick="checkAnswer(${i}, ${correctIdx})">
+        《${p.name}》<br><span class="opt-poem">${p.dynasty}·${p.author}</span>
+      </button>
+    `).join('');
+  }
+
+  updateStats();
+}
+
+// ===== 检查答案 =====
+function checkAnswer(clickedIdx, correctIdx) {
+  if (gameState.answered) return;
+  gameState.answered = true;
+
+  const q = gameState.questions[gameState.currentIndex];
+  const btns = document.querySelectorAll('.option-btn');
+  const isCorrect = clickedIdx === correctIdx;
+
+  // 标记所有按钮
+  btns.forEach((btn, i) => {
+    if (i === correctIdx) {
+      btn.classList.add('correct');
+    } else if (i === clickedIdx && !isCorrect) {
+      btn.classList.add('wrong');
+    } else {
+      btn.classList.add('disabled');
+    }
+  });
+
+  if (isCorrect) {
+    gameState.combo++;
+    if (gameState.combo > gameState.maxCombo) gameState.maxCombo = gameState.combo;
+    gameState.correctCount++;
+    const points = 10 + Math.min(gameState.combo - 1, 5) * 5; // 连击加分
+    gameState.score += points;
+    showFeedback(true);
+    playCorrectSound();
+    if (gameState.combo >= 3) {
+      showCombo(gameState.combo);
+      playComboSound(gameState.combo);
+    }
+    spawnStars();
+  } else {
+    gameState.combo = 0;
+    gameState.score = Math.max(0, gameState.score - 5);
+    showFeedback(false);
+    playWrongSound();
+  }
+
+  // 显示解析
+  const explain = document.getElementById('answerExplain');
+  document.getElementById('poemFull').innerHTML =
+    `<b>《${q.poem.name}》</b><br>${q.poem.content.replace(/。/g, '。<br>').replace(/？/g, '？<br>')}`;
+  document.getElementById('authorInfo').textContent = `—— ${q.poem.dynasty}代 · ${q.poem.author}`;
+  explain.classList.add('show');
+
+  // 显示下一题按钮
+  const btnNext = document.getElementById('btnNext');
+  btnNext.classList.remove('hidden');
+  btnNext.textContent = gameState.currentIndex >= TOTAL_QUESTIONS - 1 ? '查看结果 🏆' : '下一题 ➡️';
+
+  updateStats();
+}
+
+// ===== 下一题 =====
+function nextQuestion() {
+  gameState.currentIndex++;
+  if (gameState.currentIndex >= TOTAL_QUESTIONS) {
+    showResult();
+  } else {
+    showQuestion();
+  }
+}
+
+// ===== 反馈效果 =====
+function showFeedback(isCorrect) {
+  const overlay = document.getElementById('feedbackOverlay');
+  const emoji = document.getElementById('feedbackEmoji');
+  const text = document.getElementById('feedbackText');
+
+  overlay.className = 'feedback-overlay show ' + (isCorrect ? 'correct-fb' : 'wrong-fb');
+
+  if (isCorrect) {
+    const faces = ['😄', '😁', '🥰', '😎', '🤩', '😁'];
+    const texts = ['太棒了！', '答对了！', '厉害！', '真聪明！', '满分！', '好厉害！'];
+    emoji.textContent = faces[Math.floor(Math.random() * faces.length)];
+    text.textContent = texts[Math.floor(Math.random() * texts.length)];
+  } else {
+    const faces = ['😢', '😭', '😞', '🥺'];
+    const texts = ['没关系，再想想！', '加油哦～', '别灰心！', '差一点点！'];
+    emoji.textContent = faces[Math.floor(Math.random() * faces.length)];
+    text.textContent = texts[Math.floor(Math.random() * texts.length)];
+  }
+
+  setTimeout(() => {
+    overlay.classList.remove('show');
+  }, 1200);
+}
+
+function showCombo(combo) {
+  const el = document.createElement('div');
+  el.className = 'combo-badge';
+  el.textContent = `🔥 ${combo} 连击！`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+function spawnStars() {
+  const container = document.getElementById('starsContainer');
+  const stars = ['⭐', '✨', '🌟', '💫'];
+  for (let i = 0; i < 8; i++) {
+    const star = document.createElement('div');
+    star.className = 'star';
+    star.textContent = stars[Math.floor(Math.random() * stars.length)];
+    star.style.left = Math.random() * 100 + '%';
+    star.style.top = Math.random() * 50 + '%';
+    star.style.animationDelay = (Math.random() * 0.3) + 's';
+    container.appendChild(star);
+    setTimeout(() => star.remove(), 1500);
+  }
+}
+
+// ===== 更新统计 =====
+function updateStats() {
+  document.getElementById('scoreDisplay').textContent = gameState.score;
+  document.getElementById('comboDisplay').textContent = gameState.combo;
+  const remain = TOTAL_QUESTIONS - gameState.currentIndex;
+  document.getElementById('remainDisplay').textContent = remain;
+  const pct = ((gameState.currentIndex) / TOTAL_QUESTIONS * 100).toFixed(0);
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+
+// ===== 结算 =====
+function showResult() {
+  document.getElementById('gameScreen').classList.add('hidden');
+  const screen = document.getElementById('resultScreen');
+  screen.classList.add('show');
+
+  const rate = gameState.correctCount / TOTAL_QUESTIONS;
+  document.getElementById('resultScore').textContent = gameState.score;
+
+  let emoji, stars;
+  if (rate >= 0.9) { emoji = '🏆'; stars = 5; }
+  else if (rate >= 0.7) { emoji = '🌟'; stars = 4; }
+  else if (rate >= 0.5) { emoji = '👍'; stars = 3; }
+  else if (rate >= 0.3) { emoji = '💪'; stars = 2; }
+  else { emoji = '📚'; stars = 1; }
+
+  document.getElementById('resultEmoji').textContent = emoji;
+  document.getElementById('resultStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(5 - stars);
+  document.getElementById('resultDetail').textContent =
+    `答对 ${gameState.correctCount}/${TOTAL_QUESTIONS} 题 · 最高连击 ${gameState.maxCombo}`;
+
+  // 结算音效
+  if (rate >= 0.7) {
+    setTimeout(() => { playCorrectSound(); setTimeout(() => playCorrectSound(), 600); }, 300);
+  } else {
+    setTimeout(() => playWrongSound(), 300);
+  }
+}
+
+// ===== 游戏控制 =====
+function startGame(mode) {
+  gameState = {
+    mode,
+    questions: generateQuestions(mode),
+    currentIndex: 0,
+    score: 0,
+    combo: 0,
+    maxCombo: 0,
+    correctCount: 0,
+    answered: false,
+  };
+
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.remove('show');
+  document.getElementById('gameScreen').classList.remove('hidden');
+
+  showQuestion();
+}
+
+function goHome() {
+  document.getElementById('gameScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.remove('show');
+  document.getElementById('startScreen').classList.remove('hidden');
+  gameState.answered = true; // 防止残留点击
+}
+</script>
+</body>
+</html>
